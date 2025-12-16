@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Chess, Move } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import { Controls } from './Controls';
 import { Commentary } from './Commentary';
 import { SkillLevel } from '../types';
 import { getAIMoveAndCommentary } from '../services/geminiService';
-import { Loader2, AlertCircle, Trophy } from 'lucide-react';
+import { AlertCircle, Trophy } from 'lucide-react';
 
 export const ChessGame: React.FC = () => {
   const [game, setGame] = useState(new Chess());
@@ -17,7 +17,7 @@ export const ChessGame: React.FC = () => {
   // To prevent React strict mode double-firing effects
   const processingTurn = useRef(false);
 
-  // Safe mutation function
+  // Safe mutation function - kept for AI moves which happen inside useEffect
   const safeGameMutate = (modify: (g: Chess) => void) => {
     setGame((g) => {
       const update = new Chess(g.fen());
@@ -35,31 +35,27 @@ export const ChessGame: React.FC = () => {
     processingTurn.current = false;
   };
 
-  const makeAMove = useCallback((move: { from: string; to: string; promotion?: string }) => {
-    let result: Move | null = null;
-    safeGameMutate((g) => {
-      try {
-        result = g.move(move);
-      } catch (e) {
-        // Invalid move
-        result = null;
-      }
-    });
-    return result; // null if illegal move
-  }, []);
-
   const onDrop = (sourceSquare: string, targetSquare: string) => {
     if (game.turn() !== 'w' || game.isGameOver() || aiThinking) return false;
 
-    const move = makeAMove({
-      from: sourceSquare,
-      to: targetSquare,
-      promotion: 'q', // always promote to queen for simplicity for now
-    });
+    // Create a copy to safely try the move synchronously
+    const gameCopy = new Chess(game.fen());
+    let move: Move | null = null;
+
+    try {
+      move = gameCopy.move({
+        from: sourceSquare,
+        to: targetSquare,
+        promotion: 'q', // always promote to queen for simplicity
+      });
+    } catch (e) {
+      return false; // Invalid move
+    }
 
     if (move === null) return false;
 
-    // Move was valid
+    // Move was valid, update state immediately
+    setGame(gameCopy);
     setLastPlayerMove(move.san);
     return true;
   };
