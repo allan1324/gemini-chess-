@@ -1,0 +1,5 @@
+{
+  "name": "Grandmaster Snark",
+  "description": "A chess application where you play against a condescending, witty AI personality powered by Gemini. It insults your moves and praises its own while playing valid chess.",
+  "requestFramePermissions": []
+}
